@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "pygrc"
-version = "0.6.0"
+dynamic = ["version"]
 description = "Python package to read and fit SPARC data for Galactic Rotation Curves"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE"]
 
 authors = [
     { name = "Aman Desai", email = "amanmukeshdesai@gmail.com" },
@@ -19,11 +20,10 @@ maintainers = [
 ]
 
 dependencies = [
-    "numpy",
-    "pandas",
-    "matplotlib",
-    "iminuit",
-    "seaborn",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "matplotlib>=3.8",
+    "iminuit>=2.25",
 ]
 
 keywords = [
@@ -39,10 +39,18 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Astronomy",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
+
+[project.optional-dependencies]
+notebooks = ["jupyterlab"]
+
+[dependency-groups]
+dev = ["pytest"]
 
 [project.urls]
 Homepage = "https://github.com/amanmdesai/pygrc"
@@ -50,8 +58,11 @@ Repository = "https://github.com/amanmdesai/pygrc"
 Documentation = "https://amanmdesai.github.io/pygrc/"
 Issues = "https://github.com/amanmdesai/pygrc/issues"
 
-[tool.setuptools]
-license-files = ["LICENSE"]
+[tool.hatch.version]
+path = "pygrc/__init__.py"
 
-[tool.setuptools.packages.find]
-include = ["pygrc*"]
+[tool.hatch.build.targets.sdist]
+include = ["/pygrc", "/tests", "/README.md", "/LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
