@@ -41,6 +41,7 @@ class Fit:
         err: tp.Union[float, tp.Sequence[float]],
         bools: tp.Optional[tp.Sequence[bool]] = None,
         priors: tp.Optional[tp.Dict[str, tp.Tuple[float, float]]] = None,
+        minos: bool = True,
     ):
         """
         function to fit a given curve with least_square
@@ -50,6 +51,7 @@ class Fit:
             err (float): uncertainty on data_y
             bools: to say if any parameters are fixed
             priors: Gaussian constraints, {parameter name: (mean, sigma)}
+            minos: run MINOS errors if the fit is valid
         Returns:
             iminuit object. Check m.valid before using the result.
             m.fval / m.ndof is the reduced chi-square.
@@ -75,7 +77,7 @@ class Fit:
         m.simplex()
         m.migrad(iterate=10)
         m.hesse()
-        if m.valid:
+        if minos and m.valid:
             m.minos()
         return m
 

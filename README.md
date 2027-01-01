@@ -48,6 +48,33 @@ pytest
 
 Download `Rotmod_LTG.zip` from the [SPARC database](https://astroweb.cwru.edu/SPARC/) and unzip it.
 
+## Built-in models
+
+```python
+import pygrc as gr
+
+df = gr.Reader.read("NGC5055_rotmod.dat")
+m, model = gr.fit_galaxy(df, "nfw")
+print(m.valid, m.fval / m.ndof)
+```
+
+The baryonic contribution is V_bar^2 = Vgas |Vgas| + Y_disk Vdisk |Vdisk| + Y_bulge Vbul |Vbul| ([arXiv:1606.09251](https://arxiv.org/abs/1606.09251)), where Y is the stellar mass-to-light ratio at 3.6 micron.
+
+| Name | Model | Free parameters | Reference |
+|------|-------|-----------------|-----------|
+| `newtonian` | baryons only | `ml_disk`, `ml_bulge` | [arXiv:1606.09251](https://arxiv.org/abs/1606.09251) |
+| `mond` | MOND, "simple" interpolation, a0 = 1.2e-10 m/s^2 | `ml_disk`, `ml_bulge` | [arXiv:astro-ph/0506723](https://arxiv.org/abs/astro-ph/0506723) |
+| `rar` | radial acceleration relation | `ml_disk`, `ml_bulge` | [arXiv:1609.05917](https://arxiv.org/abs/1609.05917) |
+| `nfw` | baryons + NFW halo | + `v200`, `c` | [arXiv:astro-ph/9611107](https://arxiv.org/abs/astro-ph/9611107) |
+| `iso` | baryons + pseudo-isothermal halo | + `rho0`, `rc` | [arXiv:2001.10538](https://arxiv.org/abs/2001.10538) |
+| `burkert` | baryons + Burkert halo | + `rho0`, `r0` | [arXiv:astro-ph/9504041](https://arxiv.org/abs/astro-ph/9504041) |
+
+`mond_velocity(..., interpolation="standard")` is reviewed in [arXiv:1112.3960](https://arxiv.org/abs/1112.3960). Units are kpc, km/s and Msun/kpc^3; H0 = 73 km/s/Mpc.
+
+`fit_galaxy` puts Gaussian priors of 25% width on the mass-to-light ratios (disk 0.5, bulge 0.7), close to the 0.1 dex lognormal priors of [arXiv:1803.00022](https://arxiv.org/abs/1803.00022); pass `priors=False` to remove them. `ml_bulge` is fixed for galaxies without a bulge.
+
+Limitations: distance and inclination uncertainties are not propagated, the MOND models neglect the external field effect, and the halo fits impose no mass-concentration relation. Check whether halo parameters sit at their limits.
+
 ## Example Usage
 
 Read a galaxy and plot its velocity components:
