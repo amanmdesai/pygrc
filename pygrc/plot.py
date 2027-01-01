@@ -3,8 +3,7 @@ Copyright (c) 2023 Aman Desai. All rights reserved.
 """
 import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sb
-from pygrc.reader import Reader
+from pygrc.reader import Reader, COLUMNS, UNITS
 import numpy as np
 from iminuit import Minuit
 import typing as tp
@@ -15,20 +14,35 @@ class Plot:
 
     def __init__(self):
         """ """
-        self.units_dict: dict = {
-            "Rad": "kpc",
-            "Vobs": "km/s",
-            "errV": "km/s",
-            "Vgas": "km/s",
-            "Vdisk": "km/s",
-            "Vbul": "km/s",
-            "SBdisk": "L/pc2",
-            "SBbul": "L/pc2",
-        }
+        self.units_dict: dict = dict(zip(COLUMNS, UNITS))
 
-    def plot(
-        self, data: pd.DataFrame, column_x: str, column_y: str
-    ):  # , save_name: str =""):
+    def _label(self, column: str) -> str:
+        unit = self.units_dict.get(column)
+        return f"{column} ({unit})" if unit else column
+
+    @staticmethod
+    def _errors(data: pd.DataFrame, column: str):
+        return data["errV"] if column == "Vobs" and "errV" in data else None
+
+    def _scatter(self, data: pd.DataFrame, column_x: str, column_y: str):
+        if not data[column_x].any() or not data[column_y].any():
+            return None
+        fig, ax = plt.subplots()
+        ax.errorbar(
+            data[column_x],
+            data[column_y],
+            yerr=self._errors(data, column_y),
+            linestyle="none",
+            marker="o",
+        )
+        ax.set_xlabel(self._label(column_x))
+        ax.set_ylabel(self._label(column_y))
+        ax.set_title(f"{column_y} vs {column_x}")
+        fig.savefig(column_x + "_" + column_y + ".pdf")
+        plt.show()
+        return fig
+
+    def plot(self, data: pd.DataFrame, column_x: str, column_y: str):
         """
         function to plot data on x axis and y axis.
         Args:
@@ -37,41 +51,7 @@ class Plot:
             column_y: name of dataframe's column for y axis
 
         """
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        if data[column_x].min() < 0:
-            min_x = data[column_x].min() * 0.4
-        else:
-            min_x = 0
-
-        if data[column_y].min() < 0:
-            min_y = data[column_y].min() * 0.4
-        else:
-            min_y = 0
-        max_x = data[column_x].max()
-        max_y = data[column_y].max()
-
-        if min_x == max_x or min_y == max_y:
-            return 0
-        fig, ax = plt.subplots()
-        ax.errorbar(data[column_x], data[column_y], linestyle="none", marker="o")
-        ax.set_xlim(min_x, max_x * 1.1)
-        ax.set_ylim(min_y, max_y * 1.1)
-        x_unit = self.units_dict[column_x]
-        y_unit = self.units_dict[column_y]
-        ax.set_xlabel(column_x + " " + x_unit)
-        ax.set_ylabel(column_y + " " + y_unit)
-        ax.set_title(
-            column_y
-            + " "
-            + self.units_dict[column_y]
-            + " vs "
-            + column_x
-            + " "
-            + self.units_dict[column_x]
-        )
-        fig.savefig(column_x + "_" + column_y + ".pdf")
-        plt.show()
+        return self._scatter(data, column_x, column_y)
 
     def overlap(
         self,
@@ -83,40 +63,35 @@ class Plot:
         save_name: str = "",
     ):
         """
-        function to plot two differeny y data on the same x axis.
+        function to plot several y data on the same x axis.
         Args:
             data  :  pd.DataFrame
             column_x (str): name of dataframe's column for x axis
-            column_y (list): name of dataframe's column for y axis
+            column_y (list): names of dataframe's columns for y axis
+            x_label (str): label for the x axis
             y_label (str): label for the y axis
+            save_name (str): title, also used in the file name
         """
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        if type(column_x) != str:
+        if not isinstance(column_x, str):
             raise ValueError("Please Enter a single column as string for X axis")
-        if type(column_y) != list:
-            raise ValueError("Please Enter a List for X axis")
+        if not isinstance(column_y, list):
+            raise ValueError("Please Enter a List for Y axis")
         fig, ax = plt.subplots()
-        for column_y in column_y:
-            if data[column_x].min() < 0:
-                min_x = data[column_x].min() * 0.4
-            else:
-                min_x = 0
-            max_x = data[column_x].max()
+        for column in column_y:
             ax.errorbar(
                 data[column_x],
-                data[column_y],
+                data[column],
+                yerr=self._errors(data, column),
                 linestyle="none",
                 marker="o",
-                label=column_y,
+                label=column,
             )
-            ax.set_xlim(min_x, max_x * 1.1)
-            # ax.set_xlabel(column_x + " " + self.units_dict[column_x])
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
-            ax.set_title(save_name)
-            plt.legend()
+        ax.set_xlabel(x_label or self._label(column_x))
+        ax.set_ylabel(y_label)
+        ax.set_title(save_name)
+        ax.legend()
         fig.savefig(column_x + "_" + "vars" + "_" + save_name + ".pdf")
+        return fig
 
     def plot_all(
         self,
@@ -127,48 +102,10 @@ class Plot:
         Args:
             data  :  pd.DataFrame
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-
         for column_x in data.columns:
             for column_y in data.columns:
-                if column_x == column_y:
-                    continue
-                else:
-                    if data[column_x].min() < 0:
-                        min_x = data[column_x].min() * 0.4
-                    else:
-                        min_x = 0
-
-                    if data[column_y].min() < 0:
-                        min_y = data[column_y].min() * 0.4
-                    else:
-                        min_y = 0
-                    max_x = data[column_x].max()
-                    max_y = data[column_y].max()
-
-                    if min_x == max_x or min_y == max_y:
-                        continue
-                    fig, ax = plt.subplots()
-                    ax.errorbar(
-                        data[column_x], data[column_y], linestyle="none", marker="o"
-                    )
-                    ax.set_xlim(min_x, max_x * 1.1)
-                    ax.set_ylim(min_y, max_y * 1.1)
-                    ax.set_xlabel(column_x + " " + self.units_dict[column_x])
-                    ax.set_ylabel(column_y + " " + self.units_dict[column_y])
-                    ax.set_title(
-                        column_y
-                        + " "
-                        + self.units_dict[column_y]
-                        + " vs "
-                        + column_x
-                        + " "
-                        + self.units_dict[column_x]
-                    )
-                    fig.savefig(column_x + "_" + column_y + ".pdf")
-                    plt.show()
+                if column_x != column_y:
+                    self._scatter(data, column_x, column_y)
 
     def corr_map(self, data: pd.DataFrame):
         """
@@ -176,14 +113,15 @@ class Plot:
         Args:
             data  :  pd.DataFrame
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
         m_corr = Reader.correlation(data)
         fig, ax = plt.subplots()
-        sb.heatmap(m_corr, vmax=0.3, center=0, square=True, linewidths=0.5)
+        image = ax.imshow(m_corr, vmin=-1, vmax=1, cmap="RdBu_r")
+        ax.set_xticks(range(len(m_corr)), m_corr.columns, rotation=90)
+        ax.set_yticks(range(len(m_corr)), m_corr.columns)
+        fig.colorbar(image, ax=ax)
         fig.savefig("correlation.pdf")
         plt.show()
+        return fig
 
     def rotation(self, data: pd.DataFrame):
         """
@@ -192,10 +130,7 @@ class Plot:
             data  :  pd.DataFrame
 
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        self.plot(data, "Rad", ["Vobs"])
+        return self.plot(data, "Rad", "Vobs")
 
     def plot_grc(
         self,
@@ -207,26 +142,31 @@ class Plot:
         ax,
     ):
         """
-        function to plot two differeny y data on the same x axis.
+        function to overlay a fitted model on the observed rotation curve.
         Args:
             data  (pd.DataFrame) : data
             m : Minuit  Object
             function: the definition of function without parameters values
-            label: string name of the galaxy
+            name: label of the model
+            title: string name of the galaxy
+            ax: matplotlib axes, can be shared between models
         """
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        handles, labels = plt.gca().get_legend_handles_labels()
-
         x = np.linspace(data["Rad"].min(), data["Rad"].max(), 200)
 
-        if "Data" not in labels:
-            ax.plot(
-                data["Rad"], data["Vobs"], marker="o", linestyle="none", label="Data"
+        if "Data" not in ax.get_legend_handles_labels()[1]:
+            ax.errorbar(
+                data["Rad"],
+                data["Vobs"],
+                yerr=self._errors(data, "Vobs"),
+                marker="o",
+                color="black",
+                linestyle="none",
+                label="Data",
             )
         ax.plot(x, function(x, *m.values), linestyle="--", label=name)
-        plt.legend()
-        ax.set_xlabel("Distance (kpc)")
-        ax.set_ylabel("Velocity (Km/s)")
+        ax.legend()
+        ax.set_xlabel("Radius (kpc)")
+        ax.set_ylabel("Velocity (km/s)")
         ax.set_title(title)
-        plt.savefig(title + "rot_fit.pdf")
+        ax.figure.savefig(title + "rot_fit.pdf")
+        return ax
