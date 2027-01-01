@@ -5,4 +5,4 @@ from pygrc.reader import Reader
 from pygrc.plot import Plot
 from pygrc.fit import Fit
 
-__version__ = "0.7.0"
+__version__ = "1.0.0"
