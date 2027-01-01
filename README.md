@@ -14,158 +14,98 @@ Aman Desai
 
 ##  Description
 
-A package to read and fit SPARC data for Galactic Rotation Curves
+A package to read and fit SPARC data for Galactic Rotation Curves, meant to simplify testing models against data and to make rotation curve analysis accessible to undergraduates.
 
-
-Galaxy rotation curves are a class of plots which have velocity of the galactic objects on the y-axis and the x-axis represents their radial distances from the galactic center. 
-
-
-## Analysis Steps 
-
-We present the pygrc package to simpify testing new models against data as well as to make galaxy rotation curve analysis accessible to undergraduates. At present, this package is designed to read the SPARC Data (in particular the data stored under newton models). We have used pandas for reading data, iminuit for fitting the data and matplotlib for plotting.  The definition of model can be implemented by using functions defined in python language and by sharing these function via calls to pygrc package. The fitting procedure uses the least square approach as implemented in the iminuit package. 
-
-An example workflow to carry out analysis with pygrc is as follows: 
-
--  Read data from the SPARC Dataset - which gives among other things, the observed rotation velocity and the distance of the object from the center of the galaxy.
-
-```python
-df = gr.Reader.read(filepath=<path to the file in double quotation>)
-```
-- (optional) Make some initial plots for visualization and understanding the SPARC data for the given galaxy.
-
-```python
-gr.Plot().overlap(df,"Rad",["Vobs","Vgas","Vbul","Vdisk"],"observed velocity")
-```
-
-- User needs to define mass distribution along with useful parameters (for example to define the mass density given in \ref{eq}, use: 
-
-```python
-	def mass(r, M0, R0):
-    return M0*(1- (1+(r/R0))*np.exp(-r/R0))
-```
-
-- User then defines a model whose compatibility with data is to be checked in the following way:
-
-```python
-def newton(r, M0, rc, R0,beta):
-    G = 4.30e-6  
-    m = mass(r,M0, R0)
-    f = G*m/r
-    return np.sqrt(f)*10e-3
-```
-
-- Fit the model with Data. First define the radius variable and its range. Then define the  
-
-
-```python
-r = np.linspace(1e-5,df["Rad"].max(),2000)
-```
-
-Then define the variables to fit and the initial values to be used as follows:
-
-```python
-m_1=gr.Fit(df["Rad"],df["Vobs"],1.,1.,3,.35,1.)
-```
-
-where initial parameters values are in the same order as defined in the function *newton*. In the next step we define the range to scan for the parameters as well as define the error steps and finally define which parameters needs to be scanned and which are taken as fixed.
-
-```python
-m_1.fit_lsq(f, [(1e4,None),(1e-1,None),(1,10),(0.1,2),(0.1,2)],df['errV'],\\
-[False,False,True,True,True])
-```
-
-\end{enumerate}
-
-
+Galaxy rotation curves show the orbital velocity of stars and gas against their radial distance from the galactic center. pygrc reads the data with pandas, fits with [iminuit](https://scikit-hep.org/iminuit/) (least squares) and plots with matplotlib. A model is any Python function `f(r, *parameters)`.
 
 ## Installation
 
+Requires Python 3.11 or newer.
+
 ```bash
-pip install pygrc
+python -m pip install pygrc
 ```
+
+or, in a [uv](https://docs.astral.sh/uv/) project:
+
+```bash
+uv add pygrc
+```
+
+From source, with the notebook and test tools (pip 25.1 or newer):
+
+```bash
+git clone https://github.com/amanmdesai/pygrc.git
+cd pygrc
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[notebooks]" --group dev
+pytest
+```
+
+## Data
+
+Download `Rotmod_LTG.zip` from the [SPARC database](https://astroweb.cwru.edu/SPARC/) and unzip it.
 
 ## Example Usage
 
-- 1. Import libraries
+Read a galaxy and plot its velocity components:
 
 ```python
-import math
 import numpy as np
 import matplotlib.pyplot as plt
 import pygrc as gr
+
+df = gr.Reader.read("NGC5055_rotmod.dat")
+gr.Plot().overlap(df, "Rad", ["Vobs", "Vgas", "Vbul", "Vdisk"], y_label="Velocity (km/s)", save_name="NGC5055")
 ```
 
-- 2. Read Sparc Data
+Define models. These follow Wojnar, Sporea & Borowiec ([arXiv:1804.09620](https://arxiv.org/abs/1804.09620)):
 
 ```python
-df = gr.Reader.read(filepath="/home/amdesai/Physics/data/NGC5055_rotmod.dat")
-gr.Plot().overlap(df,"Rad",["Vobs","Vgas","Vbul","Vdisk"],"observed velocity")
-df
-```
+G = 4.30091e-6  # kpc (km/s)^2 / Msun
 
-- 3.  Some sample function
-```python
 
 def mass(r, M0, R0):
-    return M0*(1- (1+(r/R0))*np.exp(-r/R0))
+    return M0 * (1 - (1 + r / R0) * np.exp(-r / R0))
 
-def mond(r, M0, rc, R0,b, beta):
-    a = 1.2e-10
-    G = 4.300e-6 #parsecs
-    m = mass(r,M0, R0)
-    f = (G*m/r)*(1 + b*(1+(r/rc)))#*10e-3
-    return np.sqrt(f)*10e-3
 
-def newton(r, M0, rc, R0,beta):
-    a = 1.2e-10
-    G = 4.30e-6 #parsecs
-    m = mass(r,M0, R0)
-    f = G*m/r
-    #f = (G*m/r)*(1/np.sqrt(2)) * np.sqrt(1 + np.sqrt(1 + (r**4) * (2*a/(G*m))**2))
-    return np.sqrt(f)*10e-3
+def modified_gravity(r, M0, r0, R0, b):
+    return np.sqrt(G * mass(r, M0, R0) / r * (1 + b * (1 + r / r0)))
+
+
+def newton(r, M0, R0):
+    return np.sqrt(G * mass(r, M0, R0) / r)
 ```
 
-- 4a. Perform fit  (uses iminuit in the background)
+Fit them. Initial values, limits and fixed flags are in the order of the function arguments:
 
 ```python
-r = np.linspace(1e-5,df['Rad'].max(),2000)
+m_1 = gr.Fit(df["Rad"], df["Vobs"], 1e10, 3.0, 3.0, 0.352)
+m1 = m_1.fit_lsq(modified_gravity, [(1e6, 1e13), (1, 10), (0.1, 30), (0.1, 2)], df["errV"], [False, False, True, True])
 
-m_1=gr.Fit(df['Rad'],df['Vobs'],1.,1.,3,.35,1.)
+m_2 = gr.Fit(df["Rad"], df["Vobs"], 1e10, 3.0)
+m2 = m_2.fit_lsq(newton, [(1e6, 1e13), (0.1, 30)], df["errV"], [False, True])
 
-m_2=gr.Fit(df['Rad'],df['Vobs'],1.,1.,3,1.)
+print(m1.valid, m1.fval / m1.ndof)
 ```
 
-- 4b. Continue:
+Always check `m.valid` before using a result. Then draw the profile, the contours and the fitted curves:
 
 ```python
-m1= m_1.fit_lsq(mond, [(1.,1e17),(1.,10.),(2.,5.),(0.1,2),(0.1,2)],df['errV'],[False,False,True,True,True])
-m1
+m_2.get_profile(m2, "M0")
+m_1.draw_contours(m1, ["M0", "r0"])
+
+fig, ax = plt.subplots()
+gr.Plot().plot_grc(df, m1, modified_gravity, "Modified gravity", "NGC5055", ax)
+gr.Plot().plot_grc(df, m2, newton, "Newton", "NGC5055", ax)
 ```
 
-- 4c. Continue:
-
-```python
-m2 = m_2.fit_lsq(newton, [(1.,1e16),(1.,10.),(1,10),(0.1,2)],df['errV'],[False,True,True,True])
-m2
-```
-
-- 5a. draw plots
-```python
-m_2.get_profile(m2,'M0')
-m_1.draw_contours(m1,['M0','rc'])
-```
-
-- 6b.
-
-```python
-fig, ax =plt.subplots()
-gr.Plot().plot_grc(df,m1,mond,'MOND','NGC',ax)
-gr.Plot().plot_grc(df,m2,newton,'Newton','NGC',ax)
-plt.savefig('1.pdf')
-```
+See [notebooks](notebooks) for complete examples.
 
 
 ## References:
 
-- SPARC Data can be obtained from here: http://astroweb.cwru.edu/SPARC/
-- Mond and Mass function are based on Galaxies 2018, 6(3), 70; https://doi.org/10.3390/galaxies6030070
+- Lelli, McGaugh & Schombert, SPARC ([arXiv:1606.09251](https://arxiv.org/abs/1606.09251)); data: https://astroweb.cwru.edu/SPARC/
+- Wojnar, Sporea & Borowiec, Galaxies 2018, 6(3), 70 ([arXiv:1804.09620](https://arxiv.org/abs/1804.09620)); https://doi.org/10.3390/galaxies6030070

@@ -1,8 +1,9 @@
 """
 Copyright (c) 2023 Aman Desai. All rights reserved.
 """
+from itertools import combinations
 from iminuit import Minuit
-from iminuit.cost import LeastSquares
+from iminuit.cost import LeastSquares, NormalConstraint
 import numpy as np
 import typing as tp
 import matplotlib.pyplot as plt
@@ -29,32 +30,29 @@ class Fit:
 
         """
         self.args = args
-        print(type(data_x))
-        if "numpy" not in str(type(data_x)):
-            self.data_x = data_x.to_numpy()
-        else:
-            self.data_x = data_x
-        if "numpy" not in str(type(data_y)):
-            self.data_y = data_y.to_numpy()
-        else:
-            self.data_y = data_y
+        self.data_x = np.asarray(data_x, dtype=float)
+        self.data_y = np.asarray(data_y, dtype=float)
+        self.err = None
 
     def fit_lsq(
         self,
         function: tp.Callable,
         limit: tp.Union[float, tp.Sequence[float]],
         err: tp.Union[float, tp.Sequence[float]],
-        bools: tp.Union[bool, tp.Sequence[bool]] = "NAN",
+        bools: tp.Optional[tp.Sequence[bool]] = None,
+        priors: tp.Optional[tp.Dict[str, tp.Tuple[float, float]]] = None,
     ):
         """
         function to fit a given curve with least_square
         Args:
             function: the definition of function
             limit (float): limits for the parameters
-            err (float): error step
+            err (float): uncertainty on data_y
             bools: to say if any parameters are fixed
+            priors: Gaussian constraints, {parameter name: (mean, sigma)}
         Returns:
-            iminuit object
+            iminuit object. Check m.valid before using the result.
+            m.fval / m.ndof is the reduced chi-square.
 
         Example:
 
@@ -66,15 +64,19 @@ class Fit:
 
 
         """
-        least_square = LeastSquares(self.data_x, self.data_y, err, function)
-        m = Minuit(least_square, *self.args)
+        self.err = np.broadcast_to(np.asarray(err, dtype=float), self.data_y.shape)
+        cost = LeastSquares(self.data_x, self.data_y, self.err, function)
+        for name, (mean, sigma) in (priors or {}).items():
+            cost = cost + NormalConstraint(name, mean, sigma)
+        m = Minuit(cost, *self.args)
         m.limits = limit
-        if bools != "NAN":
+        if bools is not None:
             m.fixed = bools
-        print(m.limits)
-        m.migrad()
+        m.simplex()
+        m.migrad(iterate=10)
         m.hesse()
-        m.minos()
+        if m.valid:
+            m.minos()
         return m
 
     def get_profile(self, m: Minuit, par: str):
@@ -84,92 +86,76 @@ class Fit:
             m: iminuit object
             par (str): name of the parameter
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-
-        if par not in m.pos2var:
+        if par not in m.parameters:
             raise ValueError("Please Enter a valid variable")
+        x, y, _ = m.mnprofile(par)
         fig, ax = plt.subplots()
-        data = m.draw_mnprofile(par, band=True, text=False)
-        ax.plot(data[0], data[1])
+        ax.plot(x, y - m.fval)
+        ax.axhline(1, linestyle=":", color="grey")
         ax.set_xlabel(par)
-        ax.set_ylabel("Least Square")
-        ax.set_title("Log Likelihood for parameter " + par)
+        ax.set_ylabel(r"$\Delta\chi^2$")
+        ax.set_title("Profile likelihood for parameter " + par)
         fig.savefig(par + "_profile.pdf")
+        return fig
 
     def draw_contours(self, m: Minuit, var: tp.Union[str, tp.Sequence[str]]):
         """
-        function to get profile curve for a given parameter
+        function to get 68% and 95% contours for pairs of parameters
         Args:
             m: iminuit object
-            par (list): name of the parameters. At least 2 required.
+            var (list): name of the parameters. At least 2 required.
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        if len(var) <= 1:
-            raise ValueError("Takes two or more paramters as input")
-
-        _var1list = []
+        if isinstance(var, str) or len(var) <= 1:
+            raise ValueError("Takes two or more parameters as input")
         for _var in var:
-            if _var not in m.pos2var:
-                print(_var)
-                raise ValueError("Please Enter a valid variable")
-        for _var1 in var:
-            _var1list.append(_var1)
-            for _var2 in var:
-                if _var1 == _var2 or _var2 in _var1list:
-                    continue
-                fig, ax = plt.subplots()
-                ax = m.draw_mncontour(_var1, _var2, cl=[0.68, 0.95])
-                fig.savefig(_var1 + "_" + _var2 + "_profile.pdf")
+            if _var not in m.parameters:
+                raise ValueError(f"Please Enter a valid variable, not {_var}")
+        figures = []
+        for _var1, _var2 in combinations(var, 2):
+            fig = plt.figure()
+            m.draw_mncontour(_var1, _var2, cl=[0.68, 0.95])
+            fig.savefig(_var1 + "_" + _var2 + "_profile.pdf")
+            figures.append(fig)
+        return figures
 
     def fit(self, m: Minuit, function: tp.Callable, confidence: bool = True):
         """
-        function to get profile curve for a given parameter
+        function to plot the data with the fitted curve
         Args:
             m: iminuit object
             function: the definition of function
             confidence (bool) : if confidence is needed set true else false
         """
-
-        plt.rcParams["figure.dpi"] = 300
-        plt.rcParams["savefig.dpi"] = 300
-        fit_x = np.linspace(self.data_x.min(), self.data_x.max(), 100)
+        fit_x = np.linspace(self.data_x.min(), self.data_x.max(), 200)
         fig, ax = plt.subplots()
-        pars = []
-        for par in range(len(m.parameters)):
-            pars.append(m.values[par])
-        ax.plot(self.data_x, self.data_y, marker="+", linestyle="none", label="Data")
-        ax.plot(
-            fit_x, function(fit_x, *pars), marker="+", linestyle="none", label="Fit"
+        ax.errorbar(
+            self.data_x,
+            self.data_y,
+            yerr=self.err,
+            marker="o",
+            linestyle="none",
+            label="Data",
         )
-        if confidence:
+        ax.plot(fit_x, function(fit_x, *m.values), color="C1", label="Fit")
+        if confidence and m.covariance is not None:
             # boostrapping method was inspired from https://iminuit.readthedocs.io/en/stable/notebooks/error_bands.html
-
-            par_boostrap = np.random.default_rng().multivariate_normal(
+            samples = np.random.default_rng(0).multivariate_normal(
                 m.values, m.covariance, size=1000
             )
-            y_boostrap = [function(fit_x, *p) for p in par_b]
-            yerr_boostrap_1 = np.std(y_boostrap, axis=0)
-            yerr_boostrap_2 = 2 * np.std(y_boostrap, axis=0)
-            plt.fill_between(
-                fit_x,
-                function(fit_x, *pars) - yerr_boostrap_1,
-                function(fit_x, *pars) + yerr_boostrap_1,
-                facecolor="C1",
-                alpha=0.5,
-                label="68% Confidence Region",
-            )
-            plt.fill_between(
-                fit_x,
-                function(fit_x, *pars) - yerr_boostrap_2,
-                function(fit_x, *pars) + yerr_boostrap_2,
-                facecolor="C1",
-                alpha=0.5,
-                label="95% Confidence Region",
-            )
+            lower, upper = np.array([tuple(lim) for lim in m.limits]).T
+            curves = [function(fit_x, *p) for p in np.clip(samples, lower, upper)]
+            for percent, alpha in ((95, 0.25), (68, 0.5)):
+                band = np.percentile(
+                    curves, [50 - percent / 2, 50 + percent / 2], axis=0
+                )
+                ax.fill_between(
+                    fit_x,
+                    *band,
+                    facecolor="C1",
+                    alpha=alpha,
+                    label=f"{percent}% Confidence Region",
+                )
 
-        plt.legend()
+        ax.legend()
         fig.savefig("fit_curve.pdf")
+        return fig
