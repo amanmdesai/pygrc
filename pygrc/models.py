@@ -9,7 +9,10 @@ acceleration in m/s^2.
 References:
     SPARC: Lelli, McGaugh & Schombert 2016, arXiv:1606.09251
     MOND, "simple": Famaey & Binney 2005, arXiv:astro-ph/0506723
-    MOND, "standard": Milgrom 1983, reviewed in arXiv:1112.3960
+    MOND, "standard": Milgrom 1983, ApJ 270, 371, doi:10.1086/161131, eq. 10;
+        reviewed in arXiv:1112.3960
+    Pseudo-isothermal halo: Begeman, Broeils & Sanders 1991, MNRAS 249, 523,
+        doi:10.1093/mnras/249.3.523, eqs. 1-2
     Radial acceleration relation: McGaugh et al. 2016, arXiv:1609.05917
     NFW: Navarro, Frenk & White 1997, arXiv:astro-ph/9611107
     Burkert 1995, arXiv:astro-ph/9504041

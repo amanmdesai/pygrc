@@ -66,10 +66,10 @@ The baryonic contribution is V_bar^2 = Vgas |Vgas| + Y_disk Vdisk |Vdisk| + Y_bu
 | `mond` | MOND, "simple" interpolation, a0 = 1.2e-10 m/s^2 | `ml_disk`, `ml_bulge` | [arXiv:astro-ph/0506723](https://arxiv.org/abs/astro-ph/0506723) |
 | `rar` | radial acceleration relation | `ml_disk`, `ml_bulge` | [arXiv:1609.05917](https://arxiv.org/abs/1609.05917) |
 | `nfw` | baryons + NFW halo | + `v200`, `c` | [arXiv:astro-ph/9611107](https://arxiv.org/abs/astro-ph/9611107) |
-| `iso` | baryons + pseudo-isothermal halo | + `rho0`, `rc` | [arXiv:2001.10538](https://arxiv.org/abs/2001.10538) |
+| `iso` | baryons + pseudo-isothermal halo | + `rho0`, `rc` | [Begeman et al. 1991](https://doi.org/10.1093/mnras/249.3.523), [arXiv:2001.10538](https://arxiv.org/abs/2001.10538) |
 | `burkert` | baryons + Burkert halo | + `rho0`, `r0` | [arXiv:astro-ph/9504041](https://arxiv.org/abs/astro-ph/9504041) |
 
-`mond_velocity(..., interpolation="standard")` is reviewed in [arXiv:1112.3960](https://arxiv.org/abs/1112.3960). Units are kpc, km/s and Msun/kpc^3; H0 = 73 km/s/Mpc.
+`mond_velocity(..., interpolation="standard")` is from [Milgrom 1983](https://doi.org/10.1086/161131), reviewed in [arXiv:1112.3960](https://arxiv.org/abs/1112.3960). Units are kpc, km/s and Msun/kpc^3; H0 = 73 km/s/Mpc.
 
 `fit_galaxy` puts Gaussian priors of 25% width on the mass-to-light ratios (disk 0.5, bulge 0.7), close to the 0.1 dex lognormal priors of [arXiv:1803.00022](https://arxiv.org/abs/1803.00022); pass `priors=False` to remove them. `ml_bulge` is fixed for galaxies without a bulge.
 
